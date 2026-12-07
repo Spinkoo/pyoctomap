@@ -44,7 +44,7 @@ python3 -c "import wheel" 2>/dev/null || {
     pip install wheel
 }
 
-echo "ℹ️  Note: Libraries are bundled in the wheel under octomap/lib, and rpath points to $ORIGIN/lib."
+echo "ℹ️  Note: Libraries are bundled in the wheel under pyoctomap/lib, and rpath points to \$ORIGIN/lib."
 
 # Build OctoMap C++ libraries first
 echo "🔨 Building OctoMap C++ libraries..."
@@ -55,32 +55,48 @@ if [ ! -d "src/octomap" ]; then
 fi
 
 # Check if libraries already exist
-if [ -d "src/octomap/lib" ] && [ "$(ls -A src/octomap/lib/*.so 2>/dev/null)" ]; then
+if [ -d "src/octomap/lib" ] && { ls src/octomap/lib/*.so >/dev/null 2>&1 || ls src/octomap/lib/*.dylib >/dev/null 2>&1; }; then
     echo "✅ OctoMap libraries already exist, skipping build"
 else
     echo "🔨 Building OctoMap from source..."
     cd src/octomap
     
     # Create build directory
-    mkdir -p build
+    rm -rf build install lib
+    mkdir -p build lib
     cd build
     
+    RPATH_FLAGS=()
+    if [ "$(uname -s)" = "Darwin" ]; then
+        RPATH_FLAGS=(-DCMAKE_MACOSX_RPATH=ON -DCMAKE_INSTALL_RPATH=@loader_path -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON)
+    else
+        RPATH_FLAGS=('-DCMAKE_INSTALL_RPATH=$ORIGIN' -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON)
+    fi
+
     # Configure with CMake
     echo "Configuring with CMake..."
     cmake .. \
         -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX="$(pwd)/../install" \
+        -DCMAKE_CXX_STANDARD=14 \
         -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
         -DBUILD_SHARED_LIBS=ON \
-        -DOCTOVIS_QT5=OFF \
-        -DOCTOVIS_QT6=OFF
+        "${RPATH_FLAGS[@]}" \
+        -DBUILD_OCTOVIS_SUBPROJECT=OFF \
+        -DBUILD_DYNAMICETD3D_SUBPROJECT=ON \
+        -DDYNAMICEDT3D_BUILD_EXAMPLES=OFF \
+        -DBUILD_TESTING=OFF
     
-    # Build the libraries
+    # Build and install the libraries
     echo "Building OctoMap libraries..."
-    make -j$(nproc)
+    cmake --build . --parallel "$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)"
+    cmake --install .
     
-    # Create lib directory and copy libraries
-    mkdir -p lib
-    cp lib/*.so* lib/ 2>/dev/null || true
+    for sub in lib lib64; do
+        if [ -d "../install/$sub" ]; then
+            cp -av "../install/$sub"/liboctomap* "../install/$sub"/liboctomath* "../install/$sub"/libdynamicedt3d* ../lib/ 2>/dev/null || true
+        fi
+    done
     
     # Return to project root
     cd ../../..
@@ -91,7 +107,7 @@ fi
 echo "🧹 Cleaning previous builds..."
 rm -rf build/ dist/ *.egg-info/ 2>/dev/null || true
 # Also remove any locally-built extensions that could shadow installed package
-rm -f octomap/*.so octomap/*.so.* octomap.cpython-*.so 2>/dev/null || true
+rm -f pyoctomap/*.so pyoctomap/*.so.* pyoctomap/*.dylib octomap/*.so octomap/*.so.* octomap.cpython-*.so 2>/dev/null || true
 
 # Build the wheel with bundled libraries
 echo "🔨 Building wheel package with bundled libraries..."

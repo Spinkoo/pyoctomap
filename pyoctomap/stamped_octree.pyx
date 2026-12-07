@@ -512,6 +512,32 @@ cdef class OcTreeStamped:
         child.thisptr = self.thisptr.createNodeChild((<OcTreeNodeStamped>node).thisptr, idx)
         return child
     
+    def deleteNode(self, value, unsigned int depth=0):
+        cdef defs.OcTreeKey key
+        if isinstance(value, octree_base.OcTreeKey):
+            key.k[0] = value[0]
+            key.k[1] = value[1]
+            key.k[2] = value[2]
+            self.thisptr.deleteNode(key, depth)
+            return True
+        return self.thisptr.deleteNode(defs.point3d(<float?>value[0],
+                                                    <float?>value[1],
+                                                    <float?>value[2]),
+                                       depth)
+
+    def deleteNodeChecked(self, value, unsigned int depth=0):
+        cdef defs.OcTreeKey key
+        cdef defs.point3d pt
+        if isinstance(value, octree_base.OcTreeKey):
+            key.k[0] = value[0]
+            key.k[1] = value[1]
+            key.k[2] = value[2]
+            return self.thisptr.deleteNodeChecked(key, depth)
+        pt = defs.point3d(<float?>value[0], <float?>value[1], <float?>value[2])
+        if not self.thisptr.coordToKeyChecked(pt, key):
+            return False
+        return self.thisptr.deleteNodeChecked(key, depth)
+
     def deleteNodeChild(self, node, int idx):
         self.thisptr.deleteNodeChild((<OcTreeNodeStamped>node).thisptr, idx)
     

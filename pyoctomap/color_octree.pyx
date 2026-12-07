@@ -711,8 +711,11 @@ cdef class ColorOcTree:
         return self.thisptr.inBBX(defs.point3d(p[0], p[1], p[2]))
     
     def getRoot(self):
+        cdef defs.ColorOcTreeNode* root_ptr = self.thisptr.getRoot()
+        if root_ptr == NULL:
+            return None
         node = ColorOcTreeNode()
-        node.thisptr = self.thisptr.getRoot()
+        node.thisptr = root_ptr
         return node
     
     def nodeHasChildren(self, node):
@@ -845,6 +848,32 @@ cdef class ColorOcTree:
         else:
             raise TypeError("Expected ColorOcTreeNode")
     
+    def deleteNode(self, value, unsigned int depth=0):
+        cdef defs.OcTreeKey key
+        if isinstance(value, octree_base.OcTreeKey):
+            key.k[0] = value[0]
+            key.k[1] = value[1]
+            key.k[2] = value[2]
+            self.thisptr.deleteNode(key, depth)
+            return True
+        return self.thisptr.deleteNode(defs.point3d(<float?>value[0],
+                                                    <float?>value[1],
+                                                    <float?>value[2]),
+                                       depth)
+
+    def deleteNodeChecked(self, value, unsigned int depth=0):
+        cdef defs.OcTreeKey key
+        cdef defs.point3d pt
+        if isinstance(value, octree_base.OcTreeKey):
+            key.k[0] = value[0]
+            key.k[1] = value[1]
+            key.k[2] = value[2]
+            return self.thisptr.deleteNodeChecked(key, depth)
+        pt = defs.point3d(<float?>value[0], <float?>value[1], <float?>value[2])
+        if not self.thisptr.coordToKeyChecked(pt, key):
+            return False
+        return self.thisptr.deleteNodeChecked(key, depth)
+
     def deleteNodeChild(self, node, int idx):
         """Delete a child node at the specified index"""
         if isinstance(node, ColorOcTreeNode):

@@ -272,14 +272,19 @@ cdef class Pointcloud:
             num_samples: Number of samples to extract
         Returns: New Pointcloud with sampled points
         """
-        cdef defs.Pointcloud sample_cloud = defs.Pointcloud()
-        self.thisptr.subSampleRandom(num_samples, sample_cloud)
-        cdef defs.point3d p
+        cdef size_t n = self.thisptr.size()
         result = Pointcloud()
-        # Copy points from sample_cloud to result
-        cdef size_t i
-        for i in range(sample_cloud.size()):
-            p = sample_cloud[i]
+        if num_samples == 0 or n == 0:
+            return result
+        if num_samples >= n:
+            return Pointcloud(self)
+
+        indices = np.random.choice(n, size=num_samples, replace=False)
+        result.thisptr.reserve(num_samples)
+        cdef defs.point3d p
+        cdef size_t idx
+        for idx in indices:
+            p = (deref(self.thisptr))[idx]
             result.thisptr.push_back(p.x(), p.y(), p.z())
         return result
     
@@ -334,6 +339,27 @@ cdef class Pointcloud:
         finally:
             ifs.close()
     
+    def readPCD(self, filename):
+        """
+        Read pointcloud from an ASCII PCD file.
+        Args:
+            filename: Input filename
+        Returns: True if successful
+        """
+        cdef string c_filename
+        if isinstance(filename, (bytes, bytearray)):
+            c_filename = bytes(filename)
+        else:
+            c_filename = str(filename).encode('utf-8')
+        cdef defs.ifstream ifs = defs.ifstream(c_filename.c_str())
+        if not ifs.is_open():
+            raise IOError(f"Failed to open file: {filename}")
+        try:
+            self.thisptr.readPCD(<defs.istream&>ifs)
+            return True
+        finally:
+            ifs.close()
+
     def writeBinary(self, filename):
         """
         Write pointcloud to binary file.
