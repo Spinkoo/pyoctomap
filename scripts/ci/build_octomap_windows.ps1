@@ -53,34 +53,30 @@ $cmakeArgs = @(
     "-A", "x64",
     "-DCMAKE_INSTALL_PREFIX=$InstallPrefix",
     "-DCMAKE_CXX_STANDARD=14",
+    "-DBUILD_SHARED_LIBS=ON",
+    "-DCMAKE_ARCHIVE_OUTPUT_DIRECTORY=$LibStaging",
+    "-DCMAKE_ARCHIVE_OUTPUT_DIRECTORY_RELEASE=$LibStaging",
+    "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=$LibStaging",
+    "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY_RELEASE=$LibStaging",
+    "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$LibStaging",
+    "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE=$LibStaging",
     # OctoMap shared libs do not use __declspec(dllexport); without this MSVC emits
     # a DLL with zero exports and does not write the import .lib, so downstream
     # targets fail with LNK1181 (missing octomath.lib / octomap.lib).
     "-DCMAKE_WINDOWS_EXPORT_ALL_SYMBOLS=ON",
     "-DBUILD_OCTOVIS_SUBPROJECT=OFF",
     "-DBUILD_DYNAMICETD3D_SUBPROJECT=ON",
+    "-DDYNAMICEDT3D_BUILD_EXAMPLES=OFF",
     "-DBUILD_TESTING=OFF"
 )
 
 & cmake @cmakeArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-# Build ONLY the three SHARED libraries (import .lib + DLL). Do not build *-static,
-# tools, tests, or dynamicEDT3D examples: they share OUTPUT_NAME with the shared
-# targets (octomath.lib / octomap.lib / dynamicedt3d.lib) and parallel MSBuild hits
-# LNK1181 or overwrites import libs with static libs.
-$binDir = Join-Path $Octo "bin"
-foreach ($t in @("octomath", "octomap", "dynamicedt3d")) {
+foreach ($t in @("octomath", "octomap", "dynamicEDT3D")) {
     Write-Host "==> cmake --build --target $t"
     & cmake --build build --config Release --target $t --parallel 1
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-}
-
-# CMake puts DLLs under bin/; setuptools expects DLLs next to import libs in lib/
-if (Test-Path $binDir) {
-    Get-ChildItem -Path $binDir -Filter "*.dll" -File -ErrorAction SilentlyContinue | ForEach-Object {
-        Copy-Item $_.FullName -Destination $LibStaging -Force
-    }
 }
 
 Write-Host "==> Staged under ${LibStaging}:"

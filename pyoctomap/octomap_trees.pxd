@@ -24,14 +24,13 @@ cdef extern from "Pointcloud.h" namespace "octomap":
         void calcBBX(point3d& lowerBound, point3d& upperBound) const
         void crop(point3d lowerBound, point3d upperBound)
         void minDist(double thres)
-        void subSampleRandom(unsigned int num_samples, Pointcloud& sample_cloud)
         point3d back()
         point3d getPoint(unsigned int i) const
         const point3d& operator[](size_t i) const
         point3d& operator[](size_t i)
         istream& readBinary(istream& s)
         istream& read(istream& s)
-        istream& readPCD(istream& s)
+        istream& readPCD(istream& s) except +
         ostream& writeBinary(ostream& s) const
         # Iterator types
         cppclass iterator:
@@ -140,7 +139,9 @@ cdef extern from "include_and_setting.h" namespace "octomap":
         OcTreeKey coordToKey(point3d& coord, unsigned int depth)
         bool coordToKeyChecked(point3d& coord, OcTreeKey& key)
         bool coordToKeyChecked(point3d& coord, unsigned int depth, OcTreeKey& key)
-        bool deleteNode(point3d& value, unsigned int depth)
+        bool deleteNode(const point3d& value, unsigned int depth)
+        void deleteNode(const OcTreeKey& key, unsigned int depth)
+        bool deleteNodeChecked(const OcTreeKey& key, unsigned int depth)
         bool castRay(point3d& origin, point3d& direction, point3d& end,
                      bool ignoreUnknownCells, double maxRange) except +
         bool computeRayKeys(point3d& origin, point3d& end, KeyRay& ray)
@@ -307,6 +308,9 @@ cdef extern from "ColorOcTree.h" namespace "octomap":
         ColorOcTreeNode* getNodeChild(ColorOcTreeNode *node, unsigned int childIdx)
         ColorOcTreeNode* createNodeChild(ColorOcTreeNode *node, unsigned int childIdx)
         void deleteNodeChild(ColorOcTreeNode *node, unsigned int childIdx)
+        bool deleteNode(const point3d& value, unsigned int depth)
+        void deleteNode(const OcTreeKey& key, unsigned int depth)
+        bool deleteNodeChecked(const OcTreeKey& key, unsigned int depth)
         void expandNode(ColorOcTreeNode* node)
         OccupancyOcTreeBase[ColorOcTreeNode].tree_iterator begin_tree(unsigned char maxDepth) except +
         OccupancyOcTreeBase[ColorOcTreeNode].tree_iterator end_tree() except +
@@ -449,6 +453,9 @@ cdef extern from "OcTreeStamped.h" namespace "octomap":
         OcTreeNodeStamped* getNodeChild(OcTreeNodeStamped *node, unsigned int childIdx)
         OcTreeNodeStamped* createNodeChild(OcTreeNodeStamped *node, unsigned int childIdx)
         void deleteNodeChild(OcTreeNodeStamped *node, unsigned int childIdx)
+        bool deleteNode(const point3d& value, unsigned int depth)
+        void deleteNode(const OcTreeKey& key, unsigned int depth)
+        bool deleteNodeChecked(const OcTreeKey& key, unsigned int depth)
         void expandNode(OcTreeNodeStamped* node)
         bool isNodeCollapsible(const OcTreeNodeStamped* node) const
         void updateInnerOccupancy()

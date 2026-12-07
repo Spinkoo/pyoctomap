@@ -126,9 +126,7 @@ def vendored_octomap_available():
     header = os.path.join(
         _ROOT, "src", "octomap", "octomap", "include", "octomap", "octomap.h"
     )
-    return os.path.exists(header) and os.path.isdir(_SRC_OCTO_LIB) and os.listdir(
-        _SRC_OCTO_LIB
-    )
+    return os.path.exists(header) and bool(get_lib_files())
 
 
 def _skip_native_build():
@@ -281,7 +279,7 @@ class CustomBuildExt(build_ext):
     
     def run(self):
         prev_cwd = os.getcwd()
-        os.chdir(ROOT_DIR)
+        os.chdir(_ROOT)
         try:
             if USE_SYSTEM_OCTOMAP:
                 print("System/conda octomap requested; not bundling shared libraries")
@@ -319,11 +317,11 @@ class CustomBuildExt(build_ext):
                 continue
             if isinstance(p, str) and os.path.isabs(p):
                 try:
-                    common = os.path.commonpath([ROOT_DIR, p])
+                    common = os.path.commonpath([_ROOT, p])
                 except ValueError:
                     common = ""
-                if os.path.normcase(common) == os.path.normcase(ROOT_DIR):
-                    p = os.path.relpath(p, ROOT_DIR)
+                if os.path.normcase(common) == os.path.normcase(_ROOT):
+                    p = os.path.relpath(p, _ROOT)
             out.append(p.replace("\\", "/") if isinstance(p, str) else p)
         return out
 

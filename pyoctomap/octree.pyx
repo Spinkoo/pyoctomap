@@ -152,11 +152,34 @@ cdef class OcTree:
         else:
             return chk, None
 
-    def deleteNode(self, np.ndarray[DOUBLE_t, ndim=1] value, depth=1):
-        return self.thisptr.deleteNode(defs.point3d(value[0],
-                                                    value[1],
-                                                    value[2]),
-                                       <int?>depth)
+    def deleteNode(self, value, unsigned int depth=0):
+        cdef defs.OcTreeKey key
+        if isinstance(value, octree_base.OcTreeKey):
+            key.k[0] = value[0]
+            key.k[1] = value[1]
+            key.k[2] = value[2]
+            self.thisptr.deleteNode(key, depth)
+            return True
+        arr = np.asarray(value, dtype=np.float64)
+        if arr.ndim != 1 or arr.shape[0] != 3:
+            raise ValueError("Expected 3D coordinate array of length 3 or OcTreeKey")
+        return self.thisptr.deleteNode(defs.point3d(<float>arr[0], <float>arr[1], <float>arr[2]), depth)
+
+    def deleteNodeChecked(self, value, unsigned int depth=0):
+        cdef defs.OcTreeKey key
+        cdef defs.point3d pt
+        if isinstance(value, octree_base.OcTreeKey):
+            key.k[0] = value[0]
+            key.k[1] = value[1]
+            key.k[2] = value[2]
+            return self.thisptr.deleteNodeChecked(key, depth)
+        arr = np.asarray(value, dtype=np.float64)
+        if arr.ndim != 1 or arr.shape[0] != 3:
+            raise ValueError("Expected 3D coordinate array of length 3 or OcTreeKey")
+        pt = defs.point3d(<float>arr[0], <float>arr[1], <float>arr[2])
+        if not self.thisptr.coordToKeyChecked(pt, key):
+            return False
+        return self.thisptr.deleteNodeChecked(key, depth)
 
     def castRay(self, np.ndarray[DOUBLE_t, ndim=1] origin,
                 np.ndarray[DOUBLE_t, ndim=1] direction,
@@ -408,6 +431,8 @@ cdef class OcTree:
 
     def getRoot(self):
         cdef defs.OcTreeNode* root_ptr = self.thisptr.getRoot()
+        if root_ptr == NULL:
+            return None
         node = OcTreeNode()
         node._set_ptr(<size_t>root_ptr)
         return node
