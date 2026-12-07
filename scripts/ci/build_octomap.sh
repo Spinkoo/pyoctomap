@@ -3,7 +3,7 @@
 # install to a local prefix, stage shared libs into src/octomap/lib for pyoctomap.
 set -euo pipefail
 
-PROJECT_ROOT="${1:?Usage: build_octomap.sh <project_root>}"
+PROJECT_ROOT="$(cd "${1:?Usage: build_octomap.sh <project_root>}" && pwd)"
 
 OCTO="${PROJECT_ROOT}/src/octomap"
 LIB_STAGING="${OCTO}/lib"
